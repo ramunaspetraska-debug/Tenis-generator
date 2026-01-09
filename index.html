@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="description" content="Lauko teniso turnyro programėlė: Round Robin ir Laimėtojas lieka. Paprastas setų suvedimas." />
+
+  <!-- iOS "Add to Home Screen" -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Tenisas PRO" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <!-- PWA manifest -->
+  <link rel="manifest" href="manifest.webmanifest" />
+
+  <title>Lauko Tenisas PRO — RR + WSO (tik setai)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body{
+      background:#f8fafc;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y:none;
+      overflow-x:hidden;
+      width:100vw;
+      margin:0;
+      padding-bottom:90px;
+    }
+    input, select, button { font-size:16px !important; touch-action: manipulation; }
+    .nav-btn.active { color:#16a34a; }
+    .nav-btn.active svg { stroke:#16a34a; }
+    .nav-btn { color:#94a3b8; transition: all .2s; }
+    .view-section { display:none; }
+    .view-section.active { display:block; animation: fadeIn .2s; }
+    @keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+    .no-scrollbar::-webkit-scrollbar{ display:none; }
+    .no-scrollbar{ -ms-overflow-style:none; scrollbar-width:none; }
+  </style>
+</head>
+<body>
+
+<div id="error-box" style="display:none; position:fixed; top:0; left:0; width:100%; background:#dc2626; color:white; padding:14px; z-index:9999; font-size:12px;"></div>
+
+<!-- TOP BAR -->
+<div class="sticky top-0 z-50 bg-white border-b border-slate-200 shadow-sm h-16 flex justify-between items-center px-4 w-full">
+  <div class="flex items-center gap-2">
+    <div class="w-10 h-10 rounded-full bg-green-600/10 text-green-700 flex items-center justify-center font-black">T</div>
+    <div class="leading-tight">
+      <div class="text-sm font-black text-slate-800">Lauko Tenisas</div>
+      <div id="top-sub" class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">—</div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2">
+    <button type="button" onclick="anuliuotiTurnyra()" class="px-3 py-2 rounded-xl bg-white border border-orange-200 text-orange-600 font-bold text-[11px] uppercase tracking-wider active:scale-95">
+      Anuliuoti rezultatus
+    </button>
+    <button type="button" onclick="istrintiViską()" class="px-3 py-2 rounded-xl bg-white border border-red-200 text-red-600 font-bold text-[11px] uppercase tracking-wider active:scale-95">
+      Ištrinti viską
+    </button>
+  </div>
+</div>
+
+<div class="max-w-md mx-auto p-4 w-full">
+
+  <!-- NUSTATYMAI -->
+  <div id="view-setup" class="view-section active w-full">
+
+    <div class="bg-white p-3 pr-4 rounded-2xl shadow-lg shadow-slate-200/50 border border-slate-200 mb-6 sticky top-20 z-10 w-full">
+      <div class="flex justify-between items-center mb-2">
+        <label class="text-xs font-bold text-slate-500 uppercase tracking-wide">Naujas žaidėjas</label>
+        <span id="player-count" class="bg-slate-100 text-slate-600 text-[10px] px-2 py-1 rounded-full font-bold">Viso: 0</span>
+      </div>
+
+      <form id="add-player-form" class="flex gap-2 w-full">
+        <div class="flex bg-slate-100 rounded-xl overflow-hidden shrink-0 h-14 border border-slate-200">
+          <button type="button" id="gender-m" onclick="parinktiLyti('M')" class="px-3 font-bold transition-colors text-lg bg-blue-600 text-white">V</button>
+          <button type="button" id="gender-f" onclick="parinktiLyti('F')" class="px-3 font-bold transition-colors text-lg text-slate-400">M</button>
+        </div>
+
+        <input type="text" id="input-name" placeholder="Vardas..." class="flex-1 min-w-0 px-3 rounded-xl border-2 border-slate-200 focus:outline-none focus:border-green-500 h-14 text-slate-900 font-bold text-lg" autocomplete="off" />
+        <button type="submit" class="bg-slate-900 text-white w-14 h-14 shrink-0 rounded-xl font-bold text-3xl shadow-lg active:scale-95">+</button>
+      </form>
+    </div>
+
+    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6 space-y-4 w-full">
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest border-b border-slate-100 pb-2">Turnyro nustatymai</h3>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Turnyro tipas</label>
+          <select id="select-mode" class="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-3 font-bold text-slate-900 text-sm">
+            <option value="rr">Round Robin (visi su visais)</option>
+            <option value="wso">Laimėtojas lieka (Winner Stays On)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Kortų skaičius</label>
+          <select id="select-courts" class="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-3 font-bold text-slate-900 text-sm">
+            <option value="1">1 kortas</option>
+            <option value="2">2 kortai</option>
+            <option value="3">3 kortai</option>
+          </select>
+        </div>
+
+        <div class="col-span-2">
+          <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Formatas</label>
+          <select id="select-format" class="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-3 font-bold text-slate-900 text-sm">
+            <option value="singles">Vienetai (1 prieš 1)</option>
+            <option value="doubles">Dvejetai (2 prieš 2)</option>
+            <option value="mixed">Mišrūs dvejetai (2 prieš 2 — V+M)</option>
+          </select>
+          <p class="text-[11px] text-slate-400 mt-2 leading-snug">
+            *Dvejetai sudaromi poromis pagal įvedimo eilę. Mišriuose dvejetuose poruojami vyrai su moterimis (po lygiai).
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Mačo setai</label>
+          <select id="select-matchsets" class="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-3 font-bold text-slate-900 text-sm">
+            <option value="1">1 setas (be lygiųjų)</option>
+            <option value="2" selected>2 setai (galimos lygiosios)</option>
+            <option value="3">3 setai (iki 2 setų)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Taškai</label>
+          <div class="w-full bg-slate-50 border border-slate-200 rounded-lg py-3 px-3 text-sm text-slate-700">
+            <span class="font-black">Pergalė 3</span> · <span class="font-black">Lygiosios 1</span> · <span class="font-black">Pralaimėjimas 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" onclick="perziura()" class="py-3 rounded-xl bg-slate-100 text-slate-800 font-black active:scale-95">Peržiūra</button>
+        <button type="button" onclick="startas()" class="py-3 rounded-xl bg-green-600 text-white font-black shadow-lg shadow-green-600/20 active:scale-95">START</button>
+      </div>
+
+      <div id="preview-box" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm text-slate-700">
+        <div class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Peržiūra</div>
+        <div id="preview-content" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <div id="players-list" class="space-y-2 mb-10 w-full"></div>
+  </div>
+
+  <!-- TVARKARAŠTIS (RR) -->
+  <div id="view-schedule" class="view-section w-full">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-2xl font-black text-slate-800 tracking-tight">Tvarkaraštis</h2>
+      <button type="button" onclick="pildytiKortus()" class="px-4 py-2 rounded-xl bg-green-600 text-white font-black active:scale-95">
+        Pildyti kortus
+      </button>
+    </div>
+    <div id="schedule-container" class="space-y-2"></div>
+  </div>
+
+  <!-- MAČAI -->
+  <div id="view-matches" class="view-section w-full">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-2xl font-black text-slate-800 tracking-tight">Mačai</h2>
+      <button type="button" onclick="pildytiKortus()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-black active:scale-95">
+        Nauji mačai
+      </button>
+    </div>
+
+    <div id="courts-container" class="space-y-4"></div>
+
+    <div class="mt-10">
+      <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 pl-1">Baigti mačai</h3>
+      <div id="finished-container" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- REZULTATAI -->
+  <div id="view-leader" class="view-section w-full">
+    <h2 class="text-2xl font-black mb-4 text-slate-800 tracking-tight">Rezultatų lentelė</h2>
+
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden w-full">
+      <div class="flex text-[10px] uppercase text-slate-400 font-bold tracking-widest px-3 py-2 bg-slate-50">
+        <div class="w-8 text-center">#</div>
+        <div class="flex-1">Žaidėjas</div>
+        <div class="w-10 text-center">Tšk</div>
+        <div class="w-16 text-center">P-L-Pr</div>
+        <div class="w-10 text-center">S</div>
+        <div class="w-12 text-right">Skirt.</div>
+      </div>
+      <div id="leaderboard-body"></div>
+    </div>
+
+    <p class="text-[11px] text-slate-400 mt-3 leading-snug">
+      <b>Tšk</b> – taškai (pergalė 3, lygiosios 1, pralaimėjimas 0). <b>S</b> – sužaisti setai. <b>Skirt.</b> – laimėti setai minus pralaimėti setai.
+    </p>
+  </div>
+
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="fixed bottom-0 left-0 w-full bg-white border-t border-slate-200 z-50 pb-safe shadow-[0_-5px_15px_rgba(0,0,0,0.05)]">
+  <div class="flex justify-around items-center h-16 max-w-md mx-auto">
+
+    <button type="button" onclick="rodyti('setup')" id="nav-setup" class="nav-btn active flex flex-col items-center w-full py-1 active:scale-95">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l-.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l-.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span class="text-[10px] font-bold mt-1">Nustatymai</span>
+    </button>
+
+    <button type="button" onclick="rodyti('schedule')" id="nav-schedule" class="nav-btn flex flex-col items-center w-full py-1 active:scale-95">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>
+      </svg>
+      <span class="text-[10px] font-bold mt-1">Tvarkaraštis</span>
+    </button>
+
+    <button type="button" onclick="rodyti('matches')" id="nav-matches" class="nav-btn flex flex-col items-center w-full py-1 active:scale-95">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 14.14 14.14"/>
+      </svg>
+      <span class="text-[10px] font-bold mt-1">Mačai</span>
+    </button>
+
+    <button type="button" onclick="rodyti('leader')" id="nav-leader" class="nav-btn flex flex-col items-center w-full py-1 active:scale-95">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M3 3v18h18"/><path d="M7 14v4"/><path d="M12 10v8"/><path d="M17 6v12"/>
+      </svg>
+      <span class="text-[10px] font-bold mt-1">Rezultatai</span>
+    </button>
+
+  </div>
+</div>
+
+<script>
+/* =========================
+   KLAIDOS
+========================= */
+window.onerror = function(msg, url, line) {
+  const el = document.getElementById('error-box');
+  el.style.display = 'block';
+  el.innerHTML = "Klaida: " + msg + "<br>Eilutė: " + line + "<br>Pabandyk atnaujinti puslapį.";
+  return false;
+};
+
+/* =========================
+   SAUGOJIMAS
+========================= */
+const LS_PLAYERS  = 'tenisas_v4_players';
+const LS_SETTINGS = 'tenisas_v4_settings';
+const LS_TEAMS    = 'tenisas_v4_teams';
+const LS_MATCHES  = 'tenisas_v4_matches';
+const LS_WSO      = 'tenisas_v4_wso';
+
+let players = [];
+let settings = {
+  mode: 'rr',
+  format: 'singles',
+  courts: 2,
+  matchSets: 2
+};
+
+let teams = [];
+let matches = [];
+let wsoState = { queue: [], courts: [] };
+
+let tempGender = 'M';
+
+function uid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2,10);
+}
+
+function loadAll() {
+  try {
+    players = JSON.parse(localStorage.getItem(LS_PLAYERS)) || [];
+    const s = JSON.parse(localStorage.getItem(LS_SETTINGS));
+    if (s) settings = { ...settings, ...s };
+    teams = JSON.parse(localStorage.getItem(LS_TEAMS)) || [];
+    matches = JSON.parse(localStorage.getItem(LS_MATCHES)) || [];
+    wsoState = JSON.parse(localStorage.getItem(LS_WSO)) || { queue: [], courts: [] };
+  } catch(e) {
+    localStorage.clear();
+    players = []; teams = []; matches = [];
+    wsoState = { queue: [], courts: [] };
+  }
+}
+
+function saveAll() {
+  localStorage.setItem(LS_PLAYERS, JSON.stringify(players));
+  localStorage.setItem(LS_SETTINGS, JSON.stringify(settings));
+  localStorage.setItem(LS_TEAMS, JSON.stringify(teams));
+  localStorage.setItem(LS_MATCHES, JSON.stringify(matches));
+  localStorage.setItem(LS_WSO, JSON.stringify(wsoState));
+  render();
+}
+
+/* =========================
+   PAGALBINĖS
+========================= */
+function esc(str){
+  return (str||'')
+    .replaceAll('&','&amp;')
+    .replaceAll('<','&lt;')
+    .replaceAll('>','&gt;');
+}
+function getPlayer(id){ return players.find(p => p.id === id); }
+function getTeam(id){ return teams.find(t => t.id === id); }
+
+function teamName(team){
+  if (!team) return '—';
+  const names = team.members.map(getPlayer).filter(Boolean).map(p => p.name);
+  return names.join(' / ');
+}
+
+function shuffle(arr){
+  const a = [...arr];
+  for (let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+/* =========================
+   ŽAIDĖJAI
+========================= */
+function parinktiLyti(g) {
+  tempGender = g;
+  const btnM = document.getElementById('gender-m');
+  const btnF = document.getElementById('gender-f');
+  if (g === 'M') {
+    btnM.className = 'px-3 font-bold transition-colors text-lg bg-blue-600 text-white';
+    btnF.className = 'px-3 font-bold transition-colors text-lg text-slate-400';
+  } else {
+    btnM.className = 'px-3 font-bold transition-colors text-lg text-slate-400';
+    btnF.className = 'px-3 font-bold transition-colors text-lg bg-pink-500 text-white';
+  }
+}
+
+document.getElementById('add-player-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = document.getElementById('input-name');
+  const name = input.value.trim();
+  if (!name) return;
+  players.push({ id: uid(), name, gender: tempGender });
+  input.value = '';
+  saveAll();
+});
+
+function istrintiZaideja(id){
+  if (!confirm('Ištrinti žaidėją?')) return;
+  players = players.filter(p => p.id !== id);
+  saveAll();
+}
+
+/* =========================
+   KOMANDOS
+========================= */
+function sudarytiKomandas(format){
+  const list = [...players];
+
+  if (format === 'singles') {
+    if (list.length < 2) return { klaida: 'Vienetams reikia bent 2 žaidėjų.' };
+    return list.map(p => ({ id: uid(), members: [p.id] }));
+  }
+
+  if (format === 'doubles') {
+    if (list.length < 4) return { klaida: 'Dvejetams reikia bent 4 žaidėjų.' };
+    if (list.length % 2 !== 0) return { klaida: 'Dvejetai: žaidėjų skaičius turi būti lyginis (poroms po 2).' };
+
+    const out = [];
+    for (let i=0;i<list.length;i+=2){
+      out.push({ id: uid(), members: [list[i].id, list[i+1].id] });
+    }
+    if (out.length < 2) return { klaida: 'Dvejetai: reikia bent 2 komandų.' };
+    return out;
+  }
+
+  if (format === 'mixed') {
+    const men = list.filter(p => p.gender === 'M');
+    const women = list.filter(p => p.gender === 'F');
+    if (men.length < 2 || women.length < 2) return { klaida: 'Mišriems dvejetams reikia bent 2 vyrų ir 2 moterų.' };
+    if (men.length !== women.length) return { klaida: 'Mišrūs dvejetai: vyrų ir moterų turi būti po lygiai.' };
+
+    const out = [];
+    for (let i=0;i<men.length;i++){
+      out.push({ id: uid(), members: [men[i].id, women[i].id] });
+    }
+    if (out.length < 2) return { klaida: 'Mišrūs dvejetai: reikia bent 2 komandų.' };
+    return out;
+  }
+
+  return { klaida: 'Nežinomas formatas.' };
+}
+
+/* =========================
+   MAČŲ GENERAVIMAS (RR)
+========================= */
+function generuotiRR(teamsList){
+  const out = [];
+  for (let i=0;i<teamsList.length;i++){
+    for (let j=i+1;j<teamsList.length;j++){
+      out.push({
+        id: uid(),
+        mode: 'rr',
+        team1Id: teamsList[i].id,
+        team2Id: teamsList[j].id,
+        court: null,
+        status: 'pending',
+        s1: 0,
+        s2: 0,
+        winner: null
+      });
+    }
+  }
+  return out;
+}
+
+/* =========================
+   WSO (2-3 KORTAI)
+========================= */
+function sukurtiWSOMaca(teamAId, teamBId, courtNo){
+  return {
+    id: uid(),
+    mode: 'wso',
+    team1Id: teamAId,
+    team2Id: teamBId,
+    court: courtNo,
+    status: 'active',
+    s1: 0,
+    s2: 0,
+    winner: null
+  };
+}
+
+function inicializuotiWSO(teamsList){
+  const q = shuffle(teamsList.map(t => t.id));
+  const courtCount = Math.min(3, Math.max(1, settings.courts));
+
+  const slots = [];
+  const newMatches = [];
+
+  for (let c=1;c<=courtCount;c++){
+    if (q.length < 2) break;
+    const a = q.shift();
+    const b = q.shift();
+    const m = sukurtiWSOMaca(a,b,c);
+    newMatches.push(m);
+    slots.push({ courtNo: c, matchId: m.id });
+  }
+
+  wsoState = { queue: q, courts: slots };
+  matches = newMatches;
+}
+
+function pratestiWSOKorta(courtNo){
+  const slot = (wsoState.courts || []).find(x => x.courtNo === courtNo);
+  if (!slot) return;
+
+  const m = matches.find(x => x.id === slot.matchId);
+  if (!m || m.status !== 'finished') return;
+
+  const winnerTeamId = (m.winner === 1) ? m.team1Id : m.team2Id;
+  const loserTeamId  = (m.winner === 1) ? m.team2Id : m.team1Id;
+
+  wsoState.queue.push(loserTeamId);
+
+  if (wsoState.queue.length === 0) return;
+
+  const challenger = wsoState.queue.shift();
+  const next = sukurtiWSOMaca(winnerTeamId, challenger, courtNo);
+
+  matches.push(next);
+  slot.matchId = next.id;
+}
+
+/* =========================
+   SETŲ LOGIKA (TIK SETAI)
+========================= */
+function arMacasBaigtas(m){
+  const total = (m.s1 + m.s2);
+  if (settings.matchSets === 1) return (m.s1 >= 1 || m.s2 >= 1);
+  if (settings.matchSets === 2) return (total >= 2);
+  if (settings.matchSets === 3) return (m.s1 >= 2 || m.s2 >= 2);
+  return false;
+}
+
+function nustatytiNugaletoja(m){
+  if (settings.matchSets === 2 && m.s1 === 1 && m.s2 === 1) {
+    m.winner = 0;
+    return;
+  }
+  m.winner = (m.s1 > m.s2) ? 1 : (m.s2 > m.s1) ? 2 : 0;
+}
+
+function koreguotiSetus(matchId, team, delta){
+  const m = matches.find(x => x.id === matchId);
+  if (!m || m.status !== 'active') return;
+
+  const prevS1 = m.s1, prevS2 = m.s2;
+  let s1 = m.s1, s2 = m.s2;
+
+  if (team === 1) s1 = Math.max(0, s1 + delta);
+  else s2 = Math.max(0, s2 + delta);
+
+  if (settings.matchSets === 1) {
+    s1 = Math.min(1, s1);
+    s2 = Math.min(1, s2);
+    if (s1 === 1 && s2 === 1) { s1 = prevS1; s2 = prevS2; }
+  }
+
+  if (settings.matchSets === 2) {
+    if (s1 + s2 > 2) { s1 = prevS1; s2 = prevS2; }
+  }
+
+  if (settings.matchSets === 3) {
+    s1 = Math.min(2, s1);
+    s2 = Math.min(2, s2);
+    if ((s1 === 2 && s2 > 1) || (s2 === 2 && s1 > 1)) { s1 = prevS1; s2 = prevS2; }
+  }
+
+  m.s1 = s1; m.s2 = s2;
+
+  if (arMacasBaigtas(m)) {
+    m.status = 'finished';
+    nustatytiNugaletoja(m);
+
+    if (settings.mode === 'rr') {
+      const freed = m.court;
+      const next = matches.find(mm => mm.status === 'pending');
+      if (next) { next.status = 'active'; next.court = freed; }
+    } else {
+      pratestiWSOKorta(m.court);
+    }
+  }
+
+  saveAll();
+}
+
+function priverstinaiUzbaigti(matchId){
+  const m = matches.find(x => x.id === matchId);
+  if (!m || m.status !== 'active') return;
+
+  const ok = confirm('Užbaigti mačą dabar? (Laimėtojas bus nustatytas pagal setus)');
+  if (!ok) return;
+
+  m.status = 'finished';
+  nustatytiNugaletoja(m);
+
+  if (settings.mode === 'rr') {
+    const freed = m.court;
+    const next = matches.find(mm => mm.status === 'pending');
+    if (next) { next.status = 'active'; next.court = freed; }
+  } else {
+    pratestiWSOKorta(m.court);
+  }
+
+  saveAll();
+}
+
+function grazintiMacą(matchId){
+  const m = matches.find(x => x.id === matchId);
+  if (!m || m.status !== 'finished') return;
+
+  if (settings.mode === 'rr') {
+    const conflict = matches.find(x => x.id !== m.id && x.status === 'active' && x.court === m.court);
+    if (conflict) return alert('Negalima grąžinti: kortas užimtas kitu aktyviu maču.');
+    m.status = 'active';
+    m.winner = null;
+    saveAll();
+    return;
+  }
+
+  const slot = (wsoState.courts || []).find(s => s.courtNo === m.court && s.matchId === m.id);
+  if (!slot) return alert('WSO: galima taisyti tik dabartinį mačą korte.');
+
+  m.status = 'active';
+  m.winner = null;
+  saveAll();
+}
+
+/* =========================
+   RR: KORTŲ PILDYMAS
+========================= */
+function pildytiKortus(){
+  if (settings.mode === 'wso') {
+    renderMatches();
+    return;
+  }
+
+  const active = matches.filter(m => m.status === 'active');
+  const used = new Set(active.map(m => m.court).filter(Boolean));
+  const freeCourts = [];
+  for (let c=1;c<=settings.courts;c++){
+    if (!used.has(c)) freeCourts.push(c);
+  }
+
+  let pending = matches.filter(m => m.status === 'pending');
+  for (const c of freeCourts){
+    if (pending.length === 0) break;
+    const m = pending.shift();
+    m.status = 'active';
+    m.court = c;
+  }
+
+  saveAll();
+  rodyti('matches');
+}
+
+function aktyvuotiKonkretuMaca(matchId){
+  if (settings.mode !== 'rr') return;
+
+  const active = matches.filter(m => m.status === 'active');
+  const used = new Set(active.map(m => m.court).filter(Boolean));
+  let free = null;
+  for (let c=1;c<=settings.courts;c++){
+    if (!used.has(c)) { free = c; break; }
+  }
+  if (!free) return alert('Visi kortai užimti. Pirma užbaikite vieną mačą.');
+
+  const m = matches.find(x => x.id === matchId);
+  if (!m || m.status !== 'pending') return;
+
+  m.status = 'active';
+  m.court = free;
+
+  saveAll();
+  rodyti('matches');
+}
+
+/* =========================
+   START / PERŽIŪRA
+========================= */
+function perziura(){
+  const box = document.getElementById('preview-box');
+  const content = document.getElementById('preview-content');
+
+  const mode = document.getElementById('select-mode').value;
+  const format = document.getElementById('select-format').value;
+  const courts = parseInt(document.getElementById('select-courts').value, 10);
+  const matchSets = parseInt(document.getElementById('select-matchsets').value, 10);
+
+  const res = sudarytiKomandas(format);
+  if (res.klaida) {
+    content.innerHTML = `<div class="text-red-600 font-black">${esc(res.klaida)}</div>`;
+    box.classList.remove('hidden');
+    return;
+  }
+
+  const tmpTeams = res;
+  const rrCount = (mode === 'rr') ? generuotiRR(tmpTeams).length : 0;
+
+  const lines = [];
+  lines.push(`<div class="text-[12px] font-black text-slate-800">Tipas: ${mode === 'rr' ? 'Round Robin' : 'Laimėtojas lieka'}</div>`);
+  lines.push(`<div class="text-[12px] text-slate-600">Formatas: ${format === 'singles' ? 'Vienetai' : format === 'doubles' ? 'Dvejetai' : 'Mišrūs dvejetai'} · Kortai: ${Math.min(3, Math.max(1, courts))}</div>`);
+  lines.push(`<div class="text-[12px] text-slate-600">Mačas: ${matchSets===3 ? '3 setai (iki 2)' : matchSets===2 ? '2 setai (galimos lygiosios)' : '1 setas (be lygiųjų)'}</div>`);
+
+  lines.push(`<div class="mt-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Komandos (${tmpTeams.length})</div>`);
+  lines.push(`<div class="space-y-1">` +
+    tmpTeams.map((t,i)=>`<div class="text-sm font-black text-slate-800">${i+1}. ${esc(teamName(t))}</div>`).join('') +
+  `</div>`);
+
+  if (mode === 'rr') {
+    lines.push(`<div class="mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">RR mačai (${rrCount})</div>`);
+    lines.push(`<div class="text-[12px] text-slate-600">Visą tvarkaraštį matysi skiltyje “Tvarkaraštis”.</div>`);
+  } else {
+    lines.push(`<div class="mt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">WSO</div>`);
+    lines.push(`<div class="text-[12px] text-slate-600">Kortai užpildomi automatiškai (2–3 kortai). Laimėtojas lieka, pralaimėtojas stoja į eilę.</div>`);
+  }
+
+  content.innerHTML = lines.join('');
+  box.classList.remove('hidden');
+}
+
+function startas(){
+  settings.mode = document.getElementById('select-mode').value;
+  settings.format = document.getElementById('select-format').value;
+  settings.courts = Math.min(3, Math.max(1, parseInt(document.getElementById('select-courts').value, 10)));
+  settings.matchSets = parseInt(document.getElementById('select-matchsets').value, 10);
+
+  const res = sudarytiKomandas(settings.format);
+  if (res.klaida) return alert(res.klaida);
+
+  teams = res;
+  matches = [];
+  wsoState = { queue: [], courts: [] };
+
+  if (settings.mode === 'rr') {
+    matches = generuotiRR(teams);
+    pildytiKortus();
+    saveAll();
+    rodyti('schedule');
+  } else {
+    inicializuotiWSO(teams);
+    saveAll();
+    rodyti('matches');
+  }
+}
+
+/* =========================
+   ANULIUOTI / IŠTRINTI
+========================= */
+function anuliuotiTurnyra(){
+  if (!confirm('Tikrai anuliuoti rezultatus? (Žaidėjai liks)')) return;
+  teams = [];
+  matches = [];
+  wsoState = { queue: [], courts: [] };
+  saveAll();
+  rodyti('setup');
+}
+
+function istrintiViską(){
+  if (!confirm('Viskas bus ištrinta (žaidėjai + rezultatai).')) return;
+  localStorage.removeItem(LS_PLAYERS);
+  localStorage.removeItem(LS_SETTINGS);
+  localStorage.removeItem(LS_TEAMS);
+  localStorage.removeItem(LS_MATCHES);
+  localStorage.removeItem(LS_WSO);
+  location.reload();
+}
+
+/* =========================
+   NAV
+========================= */
+function rodyti(viewName){
+  document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + viewName).classList.add('active');
+  document.getElementById('nav-' + viewName).classList.add('active');
+
+  if (viewName === 'leader') atnaujintiLentele();
+  if (viewName === 'schedule') renderSchedule();
+  if (viewName === 'matches') renderMatches();
+}
+
+/* =========================
+   RENDER: TVARKARAŠTIS / MAČAI / LENTELĖ
+========================= */
+function formatuotiRez(m){
+  if (!m) return '—';
+  if (m.status === 'pending') return 'Dar nežaista';
+  return `${m.s1} : ${m.s2}` + (m.status === 'finished' ? '' : ' (vyksta)');
+}
+
+function renderSchedule(){
+  const box = document.getElementById('schedule-container');
+  if (!box) return;
+
+  if (settings.mode !== 'rr' || matches.length === 0) {
+    box.innerHTML = `
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 text-slate-600">
+        Tvarkaraštis rodomas tik <b>Round Robin</b> režime. Paspausk <b>START</b> skiltyje “Nustatymai”.
+      </div>
+    `;
+    return;
+  }
+
+  box.innerHTML = matches.map((m, idx) => {
+    const t1 = getTeam(m.team1Id);
+    const t2 = getTeam(m.team2Id);
+
+    const statusChip =
+      m.status === 'pending' ? `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-black uppercase">Laukia</span>` :
+      m.status === 'active'  ? `<span class="px-2 py-0.5 rounded bg-green-100 text-green-700 text-[10px] font-black uppercase">Žaidžia (K${m.court})</span>` :
+                               `<span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black uppercase">Baigta</span>`;
+
+    return `
+      <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
+        <div class="flex justify-between items-center mb-2">
+          <div class="text-[10px] uppercase tracking-widest font-bold text-slate-400">Mačas #${idx+1}</div>
+          <div class="flex items-center gap-2">${statusChip}</div>
+        </div>
+
+        <div class="text-sm font-black text-slate-800 leading-snug">
+          ${esc(teamName(t1))} <span class="text-slate-300">vs</span> ${esc(teamName(t2))}
+        </div>
+
+        <div class="mt-1 text-xs text-slate-500">
+          Rezultatas: <span class="font-black text-slate-700">${formatuotiRez(m)}</span>
+        </div>
+
+        ${m.status === 'pending'
+          ? `<button type="button" onclick="aktyvuotiKonkretuMaca('${m.id}')" class="mt-3 w-full py-2 rounded-xl bg-slate-900 text-white font-black active:scale-95">Įdėti į kortą</button>`
+          : ''
+        }
+      </div>
+    `;
+  }).join('');
+}
+
+function renderMatches(){
+  const courtsBox = document.getElementById('courts-container');
+  const finBox = document.getElementById('finished-container');
+  if (!courtsBox || !finBox) return;
+
+  let activeMatches = [];
+  if (settings.mode === 'rr') {
+    activeMatches = matches.filter(m => m.status === 'active').sort((a,b)=> (a.court||0)-(b.court||0));
+  } else {
+    const ids = (wsoState.courts || []).map(s => s.matchId);
+    activeMatches = matches.filter(m => ids.includes(m.id) && m.status === 'active').sort((a,b)=> (a.court||0)-(b.court||0));
+  }
+
+  if (activeMatches.length === 0) {
+    courtsBox.innerHTML = `
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 text-slate-600">
+        Nėra aktyvių mačų. Paspausk <b>Nauji mačai</b>.
+      </div>
+    `;
+  } else {
+    courtsBox.innerHTML = activeMatches.map(m => {
+      const t1 = getTeam(m.team1Id);
+      const t2 = getTeam(m.team2Id);
+
+      const maxSetInfo =
+        settings.matchSets === 3 ? '3 setai (iki 2)' :
+        settings.matchSets === 2 ? '2 setai (galimos lygiosios)' :
+                                   '1 setas (be lygiųjų)';
+
+      const canUndoTeam1 = (m.s1 > 0);
+      const canUndoTeam2 = (m.s2 > 0);
+
+      return `
+        <div class="bg-white rounded-2xl shadow-md shadow-slate-200 border border-slate-100 overflow-hidden w-full">
+          <div class="bg-slate-800 text-white px-4 py-2 text-[10px] font-bold tracking-widest flex justify-between items-center">
+            <span>KORTAS ${m.court || '-'}</span>
+            <span class="bg-slate-700 px-2 py-0.5 rounded text-slate-200">${maxSetInfo}</span>
+          </div>
+
+          <div class="p-4">
+            <div class="flex justify-between items-center mb-3">
+              <div class="text-xs font-bold text-slate-500 uppercase tracking-widest">Rezultatas (setai)</div>
+              <div class="text-xl font-black bg-slate-100 px-3 py-1 rounded-lg text-slate-900">${m.s1} : ${m.s2}</div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+              <div class="flex justify-between items-center">
+                <div class="flex flex-col gap-1 overflow-hidden pr-2">
+                  ${t1 ? t1.members.map(pid => `<span class="font-black text-slate-800 text-lg leading-none truncate">${esc(getPlayer(pid)?.name || '')}</span>`).join('') : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="koreguotiSetus('${m.id}',1,-1)" ${canUndoTeam1?'':'disabled'}
+                    class="w-12 h-10 rounded-xl text-base font-black border ${canUndoTeam1?'bg-white text-slate-600 border-slate-200':'bg-slate-200 text-slate-400 border-slate-200'} active:scale-95">-</button>
+                  <button type="button" onclick="koreguotiSetus('${m.id}',1,1)"
+                    class="w-14 h-10 bg-green-500 rounded-xl text-base font-black text-white shadow-lg active:scale-95">+1</button>
+                </div>
+              </div>
+
+              <div class="h-px bg-slate-200 my-3"></div>
+
+              <div class="flex justify-between items-center">
+                <div class="flex flex-col gap-1 overflow-hidden pr-2">
+                  ${t2 ? t2.members.map(pid => `<span class="font-black text-slate-800 text-lg leading-none truncate">${esc(getPlayer(pid)?.name || '')}</span>`).join('') : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="koreguotiSetus('${m.id}',2,-1)" ${canUndoTeam2?'':'disabled'}
+                    class="w-12 h-10 rounded-xl text-base font-black border ${canUndoTeam2?'bg-white text-slate-600 border-slate-200':'bg-slate-200 text-slate-400 border-slate-200'} active:scale-95">-</button>
+                  <button type="button" onclick="koreguotiSetus('${m.id}',2,1)"
+                    class="w-14 h-10 bg-green-500 rounded-xl text-base font-black text-white shadow-lg active:scale-95">+1</button>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" onclick="priverstinaiUzbaigti('${m.id}')" class="w-full py-3 rounded-xl bg-slate-900 text-white font-black active:scale-95">
+              Užbaigti mačą (rankiniu būdu)
+            </button>
+
+            <p class="text-[11px] text-slate-400 mt-2 leading-snug">
+              *Spaudi <b>+1</b> kai komanda laimi setą. Kai sužaidžiamas numatytas setų kiekis, mačas užsibaigia automatiškai.
+            </p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const finished = matches.filter(m => m.status === 'finished').slice().reverse().slice(0, 60);
+  if (finished.length === 0) {
+    finBox.innerHTML = `<div class="text-slate-400 text-sm">Dar nėra baigtų mačų.</div>`;
+  } else {
+    finBox.innerHTML = finished.map(m => {
+      const t1 = getTeam(m.team1Id);
+      const t2 = getTeam(m.team2Id);
+      const res = `${m.s1} : ${m.s2}`;
+      return `
+        <div class="bg-white p-3 rounded-xl border border-slate-200 flex justify-between items-center w-full">
+          <div class="flex flex-col text-xs font-black text-slate-700 overflow-hidden pr-2">
+            <span class="truncate">${esc(teamName(t1))}</span>
+            <span class="text-slate-300 text-[10px] my-0.5">VS</span>
+            <span class="truncate">${esc(teamName(t2))}</span>
+            <span class="text-slate-500 text-[11px] font-bold mt-1">Rezultatas: <span class="font-black text-slate-800">${res}</span></span>
+          </div>
+          <div class="flex flex-col items-end gap-2 shrink-0">
+            <div class="text-[10px] font-black bg-slate-100 px-2 py-1 rounded text-slate-700">K${m.court || '-'}</div>
+            <button type="button" onclick="grazintiMacą('${m.id}')" class="text-[10px] text-red-500 font-black uppercase tracking-wider bg-red-50 px-2 py-1 rounded">Taisyti</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+}
+
+function atnaujintiLentele(){
+  const body = document.getElementById('leaderboard-body');
+  if (!body) return;
+
+  const st = players.map(p => ({
+    id: p.id,
+    name: p.name,
+    points: 0,
+    W: 0, T: 0, L: 0,
+    setsPlayed: 0,
+    setDiff: 0
+  }));
+
+  function addToTeam(teamId, fn){
+    const t = getTeam(teamId);
+    if (!t) return;
+    t.members.forEach(pid => {
+      const s = st.find(x => x.id === pid);
+      if (s) fn(s);
+    });
+  }
+
+  matches.filter(m => m.status === 'finished').forEach(m => {
+    const w = (typeof m.winner === 'number') ? m.winner : 0;
+
+    addToTeam(m.team1Id, s => { s.setsPlayed += (m.s1 + m.s2); s.setDiff += (m.s1 - m.s2); });
+    addToTeam(m.team2Id, s => { s.setsPlayed += (m.s1 + m.s2); s.setDiff += (m.s2 - m.s1); });
+
+    if (w === 1) {
+      addToTeam(m.team1Id, s => { s.W++; s.points += 3; });
+      addToTeam(m.team2Id, s => { s.L++; });
+    } else if (w === 2) {
+      addToTeam(m.team2Id, s => { s.W++; s.points += 3; });
+      addToTeam(m.team1Id, s => { s.L++; });
+    } else {
+      addToTeam(m.team1Id, s => { s.T++; s.points += 1; });
+      addToTeam(m.team2Id, s => { s.T++; s.points += 1; });
+    }
+  });
+
+  st.sort((a,b) =>
+    (b.points - a.points) ||
+    (b.setDiff - a.setDiff) ||
+    (b.W - a.W) ||
+    a.name.localeCompare(b.name, 'lt')
+  );
+
+  body.innerHTML = st.map((p, i) => {
+    const rowBg = i % 2 === 0 ? 'bg-white' : 'bg-slate-50';
+    const diffClass = p.setDiff > 0 ? 'text-green-600' : p.setDiff < 0 ? 'text-red-500' : 'text-slate-400';
+    return `
+      <div class="flex items-center px-3 py-2 text-sm ${rowBg}">
+        <div class="w-8 text-center font-bold text-slate-400">${i + 1}</div>
+        <div class="flex-1 font-black text-slate-800 truncate">${esc(p.name)}</div>
+        <div class="w-10 text-center font-black text-slate-900">${p.points}</div>
+        <div class="w-16 text-center font-black text-slate-700">${p.W}-${p.T}-${p.L}</div>
+        <div class="w-10 text-center font-black text-slate-900">${p.setsPlayed}</div>
+        <div class="w-12 text-right font-black ${diffClass}">${p.setDiff > 0 ? '+' + p.setDiff : p.setDiff}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* =========================
+   BENDRAS RENDER
+========================= */
+function render(){
+  document.getElementById('player-count').textContent = `Viso: ${players.length}`;
+
+  document.getElementById('select-mode').value = settings.mode;
+  document.getElementById('select-format').value = settings.format;
+  document.getElementById('select-courts').value = String(settings.courts);
+  document.getElementById('select-matchsets').value = String(settings.matchSets);
+
+  const modeTxt = settings.mode === 'rr' ? 'Round Robin' : 'Laimėtojas lieka';
+  const fmtTxt = settings.format === 'singles' ? 'Vienetai' : settings.format === 'doubles' ? 'Dvejetai' : 'Mišrūs dvejetai';
+  const setTxt = settings.matchSets === 3 ? '3 setai (iki 2)' : settings.matchSets === 2 ? '2 setai (galimos lygiosios)' : '1 setas';
+  document.getElementById('top-sub').textContent = `${modeTxt} • ${fmtTxt} • ${settings.courts} kort. • ${setTxt}`;
+
+  document.getElementById('players-list').innerHTML = players.slice().reverse().map(p => `
+    <div class="flex justify-between items-center bg-white p-3 pl-4 rounded-xl border border-slate-100 shadow-sm w-full">
+      <div class="flex items-center gap-3 overflow-hidden">
+        <div class="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-[10px] font-bold text-white ${p.gender === 'M' ? 'bg-blue-500' : 'bg-pink-500'}">${p.gender}</div>
+        <span class="font-black text-slate-800 text-lg leading-none truncate">${esc(p.name)}</span>
+      </div>
+      <button type="button" onclick="istrintiZaideja('${p.id}')" class="w-10 h-10 flex items-center justify-center text-slate-300 hover:text-red-500 text-2xl shrink-0">×</button>
+    </div>
+  `).join('');
+
+  try { renderSchedule(); } catch(e){}
+  try { renderMatches(); } catch(e){}
+  try { atnaujintiLentele(); } catch(e){}
+}
+
+/* =========================
+   PWA: Service Worker registracija
+========================= */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+/* =========================
+   START
+========================= */
+loadAll();
+render();
+perziura();
+</script>
+
+</body>
+</html>
